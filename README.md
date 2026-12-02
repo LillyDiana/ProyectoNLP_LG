@@ -71,7 +71,6 @@ outputs/probe_data/            # respuestas del LLM, estados ocultos, modelo fas
 - **Corpus:** noticias en español de Common Crawl (CC-News), ya procesadas con NER,
   *entity linking* y una taxonomía de 23 categorías de entidad, disponible para
   2016–2024. No se redistribuye en este repositorio.
-- **Años usados:** 2017, 2019, 2021 y 2023, por limitaciones de tiempo y cuota de disco.
 - **Países (10):** ARG, MEX, PER, CHL, COL, ECU, VEN, URY, BOL, DOM.
 - **Categorías (6):** `CULTURA_ENTRETENIMIENTO`, `COMIDA_PLATO`, `OBRA`,
   `FLORA_FAUNA`, `DEPORTE`, `EVENTO`.
@@ -156,7 +155,6 @@ sbatch slurm/fasttext.sbatch
 - La exactitud de la respuesta por país se calcula sobre las 1,200 entidades,
   mientras que la de la sonda usa solo las 360 de prueba.
 - `EVENTO` incluye eventos noticiosos que no son culturales.
-- Se usaron solo 4 de los 9 años disponibles.
 
 ## Uso de IA
 

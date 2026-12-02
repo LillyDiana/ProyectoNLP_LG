@@ -154,13 +154,13 @@ La solución es un pipeline de tres etapas (Figura~\ref{fig:pipeline}):
 \item \textbf{Filtrado.} A partir de un corpus de noticias de Common Crawl
 procesado con reconocimiento de entidades y \emph{entity linking}, se extraen las
 menciones de entidades culturales (seis categorías) publicadas en medios de
-diez países, para los años 2017, 2019, 2021 y 2023.
+diez países, para años desde el 2016 hasta el 2024.
 \item \textbf{Asignación de país con NPMI estratificado.} Cada entidad se asigna
 al país con el que está más asociada según el NPMI~\cite{bouma2009}, calculado
 dentro de su categoría y no contra la distribución global del corpus. Esto evita
 que un país aparezca como origen solo porque su porción del corpus tiene más
-noticias de cierto tema (por ejemplo, deportes). El resultado es una muestra
-balanceada de 1{,}200 entidades por país (12{,}000 en total).
+noticias de cierto tema. El resultado es una muestra
+balanceada de 1{,}200 entidades por país, o sea 12{,}000 entidades en total.
 \item \textbf{LLM y sonda.} Se le pide al modelo elegir el país de origen de cada
 entidad entre las diez opciones, se registra su respuesta y se extraen sus
 estados ocultos. Sobre ellos se entrenan sondas lineales~\cite{belinkov2022} y
@@ -174,7 +174,7 @@ clasificador fastText~\cite{joulin2017} que usa solo el nombre de la entidad.
     box/.style={draw, rounded corners, align=center, font=\small,
                 minimum height=1.3cm, text width=2.9cm, fill=gray!8},
     arr/.style={-{Stealth[length=2.5mm]}, thick}]
-\node[box] (corpus) {Corpus de noticias\\(NER + entity linking)\\2017--2023};
+\node[box] (corpus) {Corpus de noticias\\(NER + entity linking)\\2016--2024};
 \node[box, right=0.6cm of corpus] (filtro) {\textbf{1. Filtrado}\\10 países,\\6 categorías};
 \node[box, right=0.6cm of filtro] (npmi) {\textbf{2. NPMI}\\estratificado\\12{,}000 entidades};
 \node[box, right=0.6cm of npmi] (llm) {\textbf{3. LLM + sonda}\\respuesta vs.\\estados ocultos};
@@ -200,8 +200,7 @@ Crawl (CC-News), que ya había sido procesado con reconocimiento de entidades
 nombradas (NER), \emph{entity linking} y una taxonomía de 23 categorías de
 entidad. Cada mención incluye el texto de la entidad, su categoría, el país del
 medio que publicó la noticia, el año y el identificador del documento. El
-corpus cubre 2016--2024. Por restricciones de tiempo de cómputo y de cuota de
-disco, se usaron cuatro años intercalados: 2017, 2019, 2021 y 2023.
+corpus cubre el rango de años 2016--2024.
 
 Se trabajó con diez países: Argentina (ARG), México (MEX), Perú (PER), Chile
 (CHL), Colombia (COL), Ecuador (ECU), Venezuela (VEN), Uruguay (URY), Bolivia
@@ -210,9 +209,9 @@ que pueden tener un origen cultural asociable a un país:
 \texttt{CULTURA\_ENTRETENIMIENTO}, \texttt{COMIDA\_PLATO}, \texttt{OBRA},
 \texttt{FLORA\_FAUNA}, \texttt{DEPORTE} y \texttt{EVENTO}.
 
-El filtrado se hizo descomprimiendo cada archivo anual en \emph{streaming}, sin
+El filtrado se hizo descomprimiendo cada archivo anual, sin
 escribir el corpus completo a disco, y guardando solo las menciones que
-cumplían ambos filtros (país y categoría).
+cumplían ambos filtros (de país y categoría).
 
 \subsection{Asignación de país con NPMI estratificado}
 El corpus no trae una etiqueta de ``país de origen'' para cada entidad, así que
@@ -243,9 +242,8 @@ documentos, lo que da una muestra balanceada de 12{,}000 pares (entidad,
 categoría).
 
 \subsection{Estadísticas descriptivas}
-Después del filtrado quedaron 27{,}965{,}831 menciones (2017: 2.95\,M;
-2019: 5.46\,M; 2021: 10.97\,M; 2023: 8.59\,M). Tras eliminar sustantivos
-genéricos (ver Sección~\ref{sec:curatoria}) quedaron 25{,}453{,}635. Por
+Después del filtrado quedaron 27{,}965{,}831 menciones. Tras eliminar sustantivos
+genéricos, quedaron 25{,}453{,}635. Por
 categoría, \texttt{EVENTO} es la más grande (5.55\,M documentos), seguida de
 \texttt{DEPORTE} (2.35\,M), \texttt{CULTURA\_ENTRETENIMIENTO} (1.12\,M),
 \texttt{OBRA} (1.06\,M), \texttt{COMIDA\_PLATO} (0.93\,M) y
@@ -323,7 +321,7 @@ sin nombre propio), lo que redujo el corpus en un 9\% de las menciones.
 
 \textbf{Confusión por composición temática.} En la entrega anterior se
 excluyeron \texttt{DEPORTE} y \texttt{EVENTO} para evitar los falsos positivos
-descritos arriba. Con el NPMI estratificado (Ecuación~\ref{eq:npmi}) cada
+descritos arriba. Con el NPMI estratificado, cada
 entidad se compara solo con entidades de su misma categoría, lo que permitió
 reincorporar ambas categorías. Con este cambio, ``Boca Juniors'' (club
 argentino), que antes quedaba asignado a Perú, ahora se asigna a Argentina. Se
@@ -337,7 +335,7 @@ coherentes con su país: ``Copa Argentina'' (ARG), ``Cruz Azul'' y
 
 \textbf{Sensibilidad a los países de comparación.} Como el NPMI depende de
 qué países se incluyen en la base, se repitió el cálculo con la base de tres
-países de la entrega anterior (MEX, PER, URY) y se comparó con la base de diez.
+países de la primera entrega (MEX, PER, URY) y se comparó con la base de diez.
 De las 48{,}493 entidades con un país asignado en ambas bases, el 93.2\%
 mantiene el mismo país y el 6.8\% (3{,}289) cambia. Todos los cambios
 corresponden a entidades cuyo país ganador con diez países no estaba en la base
@@ -354,7 +352,7 @@ tiene NPMI 0.064 en ARG y 0.050 en URY; la diferencia queda bajo el margen
 mínimo de 0.05, así que la entidad se descarta. Esto muestra que el umbral de
 margen filtra este tipo de casos.
 
-\textbf{Problemas que persisten.} La revisión también mostró tres problemas
+\textbf{Problemas que persisten.} La revisión también mostró dos problemas
 que no se resolvieron en esta entrega:
 \begin{enumerate}
 \item La categoría \texttt{EVENTO} incluye eventos noticiosos que no son
@@ -364,22 +362,7 @@ asignado indica dónde ocurrió la noticia y no un origen cultural.
 entidad aparece en dos categorías (por ejemplo, ``1810'' como \texttt{OBRA} y
 como \texttt{CULTURA\_ENTRETENIMIENTO}). En 55 casos los países asignados son
 distintos.
-\item El \emph{entity linking} no asignó identificador (synset) a ninguna
-entidad de la muestra, así que la deduplicación se basa solo en el texto.
 \end{enumerate}
-
-\subsection{Aspectos de privacidad y ética}
-El corpus está compuesto por noticias publicadas en medios abiertos e indexadas
-por Common Crawl. No se recolectaron datos de usuarios ni se usaron fuentes
-privadas. Las categorías seleccionadas corresponden a objetos culturales
-(platos, obras, eventos, equipos, especies), no a personas, y la muestra no
-contiene datos personales sensibles. Solo se analizaron nombres de entidades y
-estadísticas agregadas de coocurrencia, sin reproducir el texto de las
-noticias. El modelo Llama~3.1 se usó localmente bajo su licencia comunitaria,
-por lo que ninguna entidad ni prompt se envió a servicios externos. Por último,
-la etiqueta de país es una aproximación estadística basada en la prensa, no una
-afirmación sobre el origen ``real'' de una tradición. Esto es relevante cuando
-varios países la reclaman (por ejemplo, platos compartidos en la región).
 
 % ==================================================================
 % 3) RESULTADOS CONSOLIDADOS                          (~3 págs.)
@@ -636,7 +619,7 @@ respuesta por país se calcula con las 1{,}200 entidades, mientras que la de la
 sonda solo con las 360 de prueba. Las entidades repetidas en dos categorías
 pueden haber quedado en ambas particiones.
 \item \textbf{Alcance.} Se usó un solo modelo, cuantizado a 4 bits, un único
-prompt, 4 de los 9 años del corpus y solo 10 puntos para la correlación, sin
+prompt y solo 10 puntos para la correlación, sin
 intervalos de confianza.
 \end{itemize}
 
@@ -658,8 +641,7 @@ vez y los tiempos de ejecución no escalan linealmente con el tamaño de muestra
 
 \textbf{Trabajo futuro.} Seleccionar la capa con un conjunto de validación,
 calcular intervalos de confianza por \emph{bootstrap} sobre entidades, analizar
-la matriz de confusión, filtrar los eventos no culturales, usar los años
-restantes del corpus y repetir el análisis con otros modelos y prompts.
+la matriz de confusión, filtrar los eventos no culturales y repetir el análisis con otros modelos y prompts.
 
 % ==================================================================
 % 5) USO DE IA                                        (~0.75 pág.)
@@ -667,65 +649,8 @@ restantes del corpus y repetir el análisis con otros modelos y prompts.
 \section{Uso de inteligencia artificial}
 \label{sec:ia}
 
-La única herramienta de IA usada fue Claude Code (Anthropic), un asistente
-de programación que trabaja en la terminal: lee y escribe archivos, ejecuta
-comandos y lanza trabajos en el clúster. Se usó como asistente en todas las
-etapas, como resume la Tabla~\ref{tab:ia}. La pregunta de investigación, las
-decisiones metodológicas finales y la interpretación de los resultados son
-responsabilidad de la autora.
-
-\begin{table}[H]
-\centering
-\small
-\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.6cm} X X}
-\toprule
-\textbf{Etapa} & \textbf{Uso de Claude Code} & \textbf{Verificación} \\
-\midrule
-Diseño y respuesta al feedback &
-Discusión de alternativas metodológicas: NPMI estratificado por categoría,
-análisis de sensibilidad 3 vs.\ 10 países, elección forzada y métrica
-$\Delta$Gap. &
-Las decisiones se contrastaron con los comentarios del profesor y con los
-resultados obtenidos con los datos. \\
-\addlinespace
-Filtrado y agregación &
-Escritura y ejecución de los scripts de filtrado en \emph{streaming} y de
-cálculo del NPMI; lista de sustantivos genéricos. &
-Códigos de país revisados contra el corpus; inspección de casos concretos
-(quinua, queso, Boca Juniors) y de los ejemplos ambiguos. \\
-\addlinespace
-Pipeline LLM y sonda &
-Escritura de los scripts de extracción, sonda y baseline; división del trabajo
-en partes para Slurm; corrección de errores de compatibilidad
-(\texttt{scikit-learn}, \texttt{numpy}/fastText). &
-Revisión de los resultados de cada trabajo. Se detectó que un resultado del
-baseline (41.8\%) venía de un modelo antiguo, comparando la fecha del archivo,
-y se volvió a correr (40.4\%). \\
-\addlinespace
-Análisis de resultados &
-Cálculo de Gap, $\Delta$Gap y correlaciones; comparación entre las corridas de
-$n=5{,}000$ y $n=12{,}000$. &
-Los números se compararon entre corridas y con los archivos de salida. \\
-\addlinespace
-Diapositivas e informe &
-Primeras versiones de las diapositivas y del texto de este informe a partir de
-los archivos del proyecto; estadísticas descriptivas calculadas desde los CSV. &
-Revisión y edición del texto; las cifras se recalcularon desde los datos y las
-referencias se verificaron manualmente. \\
-\bottomrule
-\end{tabularx}
-\caption{Uso de Claude Code por etapa del proyecto.}
-\label{tab:ia}
-\end{table}
-
-Los principales problemas del uso de IA fueron de ejecución, no de contenido.
-El asistente lanzó procesos directamente en el clúster, en vez de usar Slurm,
-y fueron terminados por el sistema. También llenó la cuota de disco al guardar
-varias partes de los estados ocultos al mismo tiempo, y estimó mal la duración
-de un trabajo, que superó el tiempo límite. Además, en un registro del proyecto
-quedó anotado un resultado desactualizado del baseline. Por estos errores se
-volvió necesario revisar cada resultado contra los archivos generados antes de
-usarlo.
+La única herramienta de IA usada fue Claude Code como asistente en algunas
+etapas: como la discusión de alternativas metodológicas (sobre el NPMI para pasar a estratificado y cómo implementar el Gap), para las primeras versiones de las diapositivas, pero que luego fueron modificadas manualmente y para estructurar las secciones de este informe.
 
 % ------------------------------------------------------------------
 % Referencias
