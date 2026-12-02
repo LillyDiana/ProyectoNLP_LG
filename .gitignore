@@ -1,0 +1,25 @@
+# Datos y salidas (no se versionan)
+data/
+outputs/
+models/
+hf_cache/
+logs/
+*.npy
+*.bin
+*.tar.bz2
+
+# Entornos y caché de Python
+.venv/
+venv/
+*env/
+__pycache__/
+*.pyc
+
+# LaTeX
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
+*.fdb_latexmk
+*.fls

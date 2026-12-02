@@ -1,0 +1,756 @@
+\documentclass[11pt,a4paper]{article}
+
+% ------------------------------------------------------------------
+% Paquetes
+% ------------------------------------------------------------------
+\usepackage[spanish,es-tabla]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{siunitx}
+\sisetup{group-separator={,}, output-decimal-marker={.}}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\setlist{nosep}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf}
+\usepackage{float}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage[hidelinks]{hyperref}
+
+% Marcador para lo que falta completar (se ve en rojo al compilar)
+\newcommand{\todo}[1]{\textcolor{red}{[\textbf{POR COMPLETAR:} #1]}}
+
+% ------------------------------------------------------------------
+% Portada
+% ------------------------------------------------------------------
+\begin{document}
+
+\begin{titlepage}
+    \centering
+    \vspace*{1cm}
+    {\large {Pontificia Universidad Católica de Chile}\par}
+    {\large {Procesamiento de Lenguaje Natural}\par}
+    \vspace{3cm}
+
+    {\Huge\bfseries El modelo sabe, pero no lo dice\par}
+    \vspace{0.6cm}
+    {\Large Brecha entre conocimiento interno y respuesta explícita de un LLM
+    sobre el origen cultural de entidades latinoamericanas\par}
+
+    \vspace{3cm}
+    {\large\bfseries Lilly D. Guevara\par}
+    \vspace{0.3cm}
+
+    \vfill
+    {\large Profesor: {Marcelo Mendoza}\par}
+    \vspace{0.3cm}
+    {\large 1 de diciembre de 2026\par}
+\end{titlepage}
+
+% ==================================================================
+% 1) PRESENTACIÓN DEL CONTEXTO Y SOLUCIÓN PROPUESTA   (~1.5 págs.)
+% ==================================================================
+\section{Contexto y solución propuesta}
+\label{sec:contexto}
+
+\subsection{Contexto general}
+Los modelos de lenguaje de gran escala (LLMs) se usan cada vez más como fuente
+de conocimiento general, incluido el conocimiento cultural: platos típicos,
+obras, artistas, fiestas o equipos deportivos asociados a un país. Sin embargo,
+lo que un LLM sabe depende de lo que vio durante el preentrenamiento, y esos
+datos no representan a todos los países por igual. Se ha mostrado que los LLMs
+responden peor sobre hechos que aparecen poco en sus datos de
+entrenamiento~\cite{kandpal2023} y que exhiben sesgos culturales que favorecen
+a los contextos occidentales~\cite{naous2024}.
+
+Latinoamérica es un caso interesante dentro de este fenómeno. Comparte en gran
+medida un idioma, pero la presencia de cada país en la web es muy desigual. En
+el corpus de noticias usado en este trabajo, Argentina y México concentran casi
+el 70\% de las menciones de entidades culturales de los diez países
+estudiados, mientras que Ecuador, Bolivia y Uruguay no superan el 1.2\% cada
+uno (Sección~\ref{sec:datos}). Por lo tanto, es esperable que un modelo
+distinga peor el origen de una entidad boliviana que el de una argentina.
+
+\subsection{Motivación y justificación}
+La forma habitual de medir el conocimiento de un LLM es preguntarle y evaluar
+su respuesta. Pero esa medición mezcla dos cosas: si la información está
+codificada en el modelo y si el modelo es capaz de expresarla al generar texto.
+Trabajos recientes muestran que ambas pueden diferir: las representaciones
+internas de un LLM contienen información (por ejemplo, sobre la veracidad de un
+enunciado o sobre su propia respuesta correcta) que el modelo no siempre
+refleja en su salida~\cite{burns2023,orgad2025,gekhman2025}. A la vez, se ha
+mostrado que los LLMs codifican información geográfica de forma lineal en sus
+activaciones~\cite{gurnee2024}.
+
+Si esta brecha entre ``saber'' y ``decir'' existe para el conocimiento
+cultural, una evaluación basada solo en respuestas subestimaría lo que el
+modelo sabe. Más importante aún, si la brecha es mayor para los países menos
+visibles, el problema no sería solo de falta de conocimiento, sino también de
+acceso a un conocimiento que el modelo ya tiene. Distinguir ambos casos importa
+para decidir cómo mejorar el modelo: más datos sobre esos países, o mejores
+técnicas para extraer lo que el modelo ya codifica.
+
+\subsection{Pregunta de investigación e hipótesis}
+La pregunta que guía este trabajo es:
+
+\begin{quote}
+\emph{¿Coincide lo que un LLM responde sobre el país de origen cultural de una
+entidad con lo que codifica internamente en sus capas ocultas? ¿Y depende esa
+diferencia de la visibilidad del país en el corpus?}
+\end{quote}
+
+Para responderla definimos, para cada país $c$, la brecha
+\begin{equation}
+\text{Gap}(c) = \text{Acc}_{\text{sonda}}(c) - \text{Acc}_{\text{respuesta}}(c),
+\label{eq:gap}
+\end{equation}
+donde $\text{Acc}_{\text{sonda}}$ es la exactitud de un clasificador lineal
+entrenado sobre los estados ocultos del modelo y $\text{Acc}_{\text{respuesta}}$
+es la exactitud de la respuesta que el modelo genera. Un Gap positivo indica que
+el modelo ``sabe pero no lo dice''. Planteamos dos hipótesis:
+
+\begin{enumerate}[label=\textbf{H\arabic*.}]
+\item El Gap global es positivo: la sonda recupera el país de origen mejor que
+la respuesta explícita del modelo.
+\item El Gap es mayor en los países con menor presencia en el corpus, es decir,
+existe una correlación negativa entre la proporción del corpus de cada país y su
+Gap.
+\end{enumerate}
+
+\subsection{Objetivos}
+\textbf{Objetivo general.} Medir la brecha entre el conocimiento interno y la
+respuesta explícita de un LLM sobre el origen cultural de entidades de diez
+países latinoamericanos, y analizar su relación con la visibilidad de cada país
+en un corpus de noticias.
+
+\textbf{Objetivos específicos.}
+\begin{enumerate}
+\item Construir un conjunto de entidades culturales con un país de origen
+asignado a partir de su distribución en un corpus de noticias, controlando el
+sesgo por composición temática del corpus.
+\item Obtener la respuesta de un LLM (Llama~3.1~8B Instruct~\cite{llama3}) sobre
+el país de origen de cada entidad y extraer sus estados ocultos.
+\item Entrenar sondas lineales por capa y compararlas con la respuesta del
+modelo y con un baseline basado solo en el nombre de la entidad.
+\item Cuantificar el Gap por país y su correlación con la proporción del corpus
+de cada país.
+\end{enumerate}
+
+\subsection{Solución propuesta}
+La solución es un pipeline de tres etapas (Figura~\ref{fig:pipeline}):
+
+\begin{enumerate}
+\item \textbf{Filtrado.} A partir de un corpus de noticias de Common Crawl
+procesado con reconocimiento de entidades y \emph{entity linking}, se extraen las
+menciones de entidades culturales (seis categorías) publicadas en medios de
+diez países, para los años 2017, 2019, 2021 y 2023.
+\item \textbf{Asignación de país con NPMI estratificado.} Cada entidad se asigna
+al país con el que está más asociada según el NPMI~\cite{bouma2009}, calculado
+dentro de su categoría y no contra la distribución global del corpus. Esto evita
+que un país aparezca como origen solo porque su porción del corpus tiene más
+noticias de cierto tema (por ejemplo, deportes). El resultado es una muestra
+balanceada de 1{,}200 entidades por país (12{,}000 en total).
+\item \textbf{LLM y sonda.} Se le pide al modelo elegir el país de origen de cada
+entidad entre las diez opciones, se registra su respuesta y se extraen sus
+estados ocultos. Sobre ellos se entrenan sondas lineales~\cite{belinkov2022} y
+se compara su exactitud con la de la respuesta del modelo y la de un
+clasificador fastText~\cite{joulin2017} que usa solo el nombre de la entidad.
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    box/.style={draw, rounded corners, align=center, font=\small,
+                minimum height=1.3cm, text width=2.9cm, fill=gray!8},
+    arr/.style={-{Stealth[length=2.5mm]}, thick}]
+\node[box] (corpus) {Corpus de noticias\\(NER + entity linking)\\2017--2023};
+\node[box, right=0.6cm of corpus] (filtro) {\textbf{1. Filtrado}\\10 países,\\6 categorías};
+\node[box, right=0.6cm of filtro] (npmi) {\textbf{2. NPMI}\\estratificado\\12{,}000 entidades};
+\node[box, right=0.6cm of npmi] (llm) {\textbf{3. LLM + sonda}\\respuesta vs.\\estados ocultos};
+\draw[arr] (corpus) -- (filtro);
+\draw[arr] (filtro) -- (npmi);
+\draw[arr] (npmi) -- (llm);
+\node[below=0.35cm of llm, font=\small] (gap) {$\text{Gap}(c)$ por país};
+\draw[arr] (llm) -- (gap);
+\end{tikzpicture}
+\caption{Pipeline general del proyecto.}
+\label{fig:pipeline}
+\end{figure}
+
+% ==================================================================
+% 2) LEVANTAMIENTO DE DATOS                           (~2 págs.)
+% ==================================================================
+\section{Levantamiento de datos}
+\label{sec:datos}
+
+\subsection{Fuente de datos}
+Los datos provienen de un corpus de noticias en español extraído de Common
+Crawl (CC-News), que ya había sido procesado con reconocimiento de entidades
+nombradas (NER), \emph{entity linking} y una taxonomía de 23 categorías de
+entidad. Cada mención incluye el texto de la entidad, su categoría, el país del
+medio que publicó la noticia, el año y el identificador del documento. El
+corpus cubre 2016--2024. Por restricciones de tiempo de cómputo y de cuota de
+disco, se usaron cuatro años intercalados: 2017, 2019, 2021 y 2023.
+
+Se trabajó con diez países: Argentina (ARG), México (MEX), Perú (PER), Chile
+(CHL), Colombia (COL), Ecuador (ECU), Venezuela (VEN), Uruguay (URY), Bolivia
+(BOL) y República Dominicana (DOM). De las 23 categorías se conservaron seis
+que pueden tener un origen cultural asociable a un país:
+\texttt{CULTURA\_ENTRETENIMIENTO}, \texttt{COMIDA\_PLATO}, \texttt{OBRA},
+\texttt{FLORA\_FAUNA}, \texttt{DEPORTE} y \texttt{EVENTO}.
+
+El filtrado se hizo descomprimiendo cada archivo anual en \emph{streaming}, sin
+escribir el corpus completo a disco, y guardando solo las menciones que
+cumplían ambos filtros (país y categoría).
+
+\subsection{Asignación de país con NPMI estratificado}
+El corpus no trae una etiqueta de ``país de origen'' para cada entidad, así que
+se infiere a partir de en qué medios aparece más de lo esperado. Para ello se
+usa la información mutua puntual normalizada (NPMI)~\cite{bouma2009}. Una primera
+versión calculaba el NPMI de cada entidad contra la distribución global de
+países del corpus, pero eso generaba falsos positivos: la porción peruana del
+corpus, por ejemplo, tiene proporcionalmente más noticias deportivas, y por eso
+entidades como ``Boca Juniors'' quedaban asignadas a Perú. La versión final
+calcula el NPMI \emph{dentro de cada categoría} $k$:
+\begin{equation}
+\text{NPMI}_k(e, c) =
+\frac{\log \dfrac{p_k(e, c)}{p_k(e)\,p_k(c)}}{-\log p_k(e, c)},
+\label{eq:npmi}
+\end{equation}
+donde las probabilidades se estiman con conteos de documentos dentro de la
+categoría $k$. Por ejemplo,
+$p_k(e,c) = N_k(e,c)/N_k$, donde $N_k(e,c)$ es el número de documentos de medios
+del país $c$ que mencionan $e$ en la categoría $k$ y $N_k$ es el total de
+documentos de esa categoría. Así, $p_k(c)$ es la tasa base del país $c$ dentro
+de la categoría, no en todo el corpus. El NPMI va de $-1$ (la entidad nunca
+aparece en ese país) a $1$ (aparece solo en ese país). Cada par (entidad, categoría) se asigna al país con
+mayor NPMI si se cumplen tres condiciones: NPMI ganador $> 0$, margen de al menos
+$0.05$ sobre el segundo país y presencia en al menos 5 documentos.
+
+Para cada país se seleccionaron las 1{,}200 entidades válidas con más
+documentos, lo que da una muestra balanceada de 12{,}000 pares (entidad,
+categoría).
+
+\subsection{Estadísticas descriptivas}
+Después del filtrado quedaron 27{,}965{,}831 menciones (2017: 2.95\,M;
+2019: 5.46\,M; 2021: 10.97\,M; 2023: 8.59\,M). Tras eliminar sustantivos
+genéricos (ver Sección~\ref{sec:curatoria}) quedaron 25{,}453{,}635. Por
+categoría, \texttt{EVENTO} es la más grande (5.55\,M documentos), seguida de
+\texttt{DEPORTE} (2.35\,M), \texttt{CULTURA\_ENTRETENIMIENTO} (1.12\,M),
+\texttt{OBRA} (1.06\,M), \texttt{COMIDA\_PLATO} (0.93\,M) y
+\texttt{FLORA\_FAUNA} (0.47\,M). En total, 148{,}014 pares (entidad, categoría)
+obtuvieron un país asignado.
+
+La Tabla~\ref{tab:paises} muestra el fuerte desbalance entre países. ARG
+tiene más de 50 veces las candidatas válidas de ECU y concentra el 46.2\% del
+corpus. Aunque los diez países superan las 1{,}200 candidatas y la muestra
+final queda balanceada, las entidades de los países pequeños tienen mucho menos
+respaldo: la mediana de documentos por entidad es 662 en ARG y 9 en ECU. Al
+mismo tiempo, su NPMI es más alto, porque con pocos documentos es más fácil que
+una entidad aparezca casi solo en un país.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{l r r r r r}
+\toprule
+\textbf{País} & \textbf{\% corpus} & \textbf{Candidatas válidas} &
+\textbf{Muestra} & \textbf{Mediana docs} & \textbf{Mediana NPMI} \\
+\midrule
+ARG & 46.2 & 68{,}473 & 1{,}200 & 662 & 0.095 \\
+MEX & 22.7 & 34{,}806 & 1{,}200 & 357 & 0.138 \\
+CHL &  8.4 & 10{,}730 & 1{,}200 & 108 & 0.214 \\
+COL &  8.0 & 10{,}459 & 1{,}200 &  99 & 0.214 \\
+PER &  6.9 &  8{,}517 & 1{,}200 &  74 & 0.235 \\
+DOM &  2.5 &  6{,}922 & 1{,}200 &  37 & 0.284 \\
+VEN &  2.1 &  3{,}351 & 1{,}200 &  21 & 0.275 \\
+URY &  1.2 &  1{,}881 & 1{,}200 &  11 & 0.282 \\
+BOL &  1.0 &  1{,}550 & 1{,}200 &  11 & 0.316 \\
+ECU &  0.9 &  1{,}325 & 1{,}200 &   9 & 0.315 \\
+\midrule
+Total & 100 & 148{,}014 & 12{,}000 & 59 & 0.226 \\
+\bottomrule
+\end{tabular}
+\caption{Estadísticas por país. ``\% corpus'': proporción de menciones del país
+en el corpus filtrado. ``Candidatas válidas'': pares (entidad, categoría) que
+cumplen los umbrales de asignación. Las medianas se calculan sobre la muestra
+final.}
+\label{tab:paises}
+\end{table}
+
+La composición por categoría de la muestra final se muestra en la
+Tabla~\ref{tab:categorias}. \texttt{EVENTO} y \texttt{DEPORTE} son el 54\% de
+la muestra y \texttt{FLORA\_FAUNA} apenas el 6\%. La mezcla varía entre países:
+en BOL y VEN casi la mitad de las entidades son eventos, mientras que en DOM,
+URY, PER y COL más del 25\% son obras.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{l r r r}
+\toprule
+\textbf{Categoría} & \textbf{Docs.\ en corpus} & \textbf{Muestra} &
+\textbf{Mediana docs (muestra)} \\
+\midrule
+\texttt{EVENTO}                  & 5.55\,M & 3{,}949 &  53 \\
+\texttt{DEPORTE}                 & 2.35\,M & 2{,}556 & 130 \\
+\texttt{OBRA}                    & 1.06\,M & 2{,}289 &  44 \\
+\texttt{COMIDA\_PLATO}           & 0.93\,M & 1{,}500 &  60 \\
+\texttt{CULTURA\_ENTRETENIMIENTO}& 1.12\,M & 1{,}026 &  69 \\
+\texttt{FLORA\_FAUNA}            & 0.47\,M &   680 &  33 \\
+\bottomrule
+\end{tabular}
+\caption{Composición de la muestra final por categoría.}
+\label{tab:categorias}
+\end{table}
+
+\subsection{Curatoría y control de calidad}
+\label{sec:curatoria}
+\textbf{Sustantivos genéricos.} Se eliminó una lista de sustantivos comunes que
+no tienen un país de origen (por ejemplo ``comida'', ``animales'' o ``fútbol''
+sin nombre propio), lo que redujo el corpus en un 9\% de las menciones.
+
+\textbf{Confusión por composición temática.} En la entrega anterior se
+excluyeron \texttt{DEPORTE} y \texttt{EVENTO} para evitar los falsos positivos
+descritos arriba. Con el NPMI estratificado (Ecuación~\ref{eq:npmi}) cada
+entidad se compara solo con entidades de su misma categoría, lo que permitió
+reincorporar ambas categorías. Con este cambio, ``Boca Juniors'' (club
+argentino), que antes quedaba asignado a Perú, ahora se asigna a Argentina. Se
+mantienen también los casos de validación de la entrega anterior: ``quinua''
+se asigna a Perú (NPMI 0.24, margen 0.42, 1{,}155 documentos), mientras que
+``queso'' tiene un NPMI parecido en todos los países y se descarta por no
+superar el margen. Las entidades con más documentos en la muestra final son
+coherentes con su país: ``Copa Argentina'' (ARG), ``Cruz Azul'' y
+``Día de Muertos'' (MEX), ``Alianza Lima'' (PER), ``Colo Colo'' (CHL),
+``Liga de Quito'' (ECU) o ``merengue'' y ``Tigres del Licey'' (DOM).
+
+\textbf{Sensibilidad a los países de comparación.} Como el NPMI depende de
+qué países se incluyen en la base, se repitió el cálculo con la base de tres
+países de la entrega anterior (MEX, PER, URY) y se comparó con la base de diez.
+De las 48{,}493 entidades con un país asignado en ambas bases, el 93.2\%
+mantiene el mismo país y el 6.8\% (3{,}289) cambia. Todos los cambios
+corresponden a entidades cuyo país ganador con diez países no estaba en la base
+de tres (por ejemplo MEX$\rightarrow$DOM o MEX$\rightarrow$CHL). Cuando el
+ganador con diez países es MEX, PER o URY, la asignación coincide en el 100\% de
+los casos. Esto indica que la asignación es estable, y que agregar países
+corrige asignaciones forzadas en lugar de introducir ruido.
+
+\textbf{Casos ambiguos.} Se extrajeron 30 casos límite con NPMI similar en
+varios países. Son principalmente títulos de obras con nombres comunes
+(``Pandora'', ``Centauro'') y géneros musicales sin un origen nacional claro
+(``rap'', ``hip hop'', ``danza''). Por ejemplo, ``La vendedora de fósforos''
+tiene NPMI 0.064 en ARG y 0.050 en URY; la diferencia queda bajo el margen
+mínimo de 0.05, así que la entidad se descarta. Esto muestra que el umbral de
+margen filtra este tipo de casos.
+
+\textbf{Problemas que persisten.} La revisión también mostró tres problemas
+que no se resolvieron en esta entrega:
+\begin{enumerate}
+\item La categoría \texttt{EVENTO} incluye eventos noticiosos que no son
+culturales (``pandemia'', ``balacera'', ``protestas''). Para estos, el país
+asignado indica dónde ocurrió la noticia y no un origen cultural.
+\item 1{,}802 filas (15\%) comparten nombre con otra fila porque la misma
+entidad aparece en dos categorías (por ejemplo, ``1810'' como \texttt{OBRA} y
+como \texttt{CULTURA\_ENTRETENIMIENTO}). En 55 casos los países asignados son
+distintos.
+\item El \emph{entity linking} no asignó identificador (synset) a ninguna
+entidad de la muestra, así que la deduplicación se basa solo en el texto.
+\end{enumerate}
+
+\subsection{Aspectos de privacidad y ética}
+El corpus está compuesto por noticias publicadas en medios abiertos e indexadas
+por Common Crawl. No se recolectaron datos de usuarios ni se usaron fuentes
+privadas. Las categorías seleccionadas corresponden a objetos culturales
+(platos, obras, eventos, equipos, especies), no a personas, y la muestra no
+contiene datos personales sensibles. Solo se analizaron nombres de entidades y
+estadísticas agregadas de coocurrencia, sin reproducir el texto de las
+noticias. El modelo Llama~3.1 se usó localmente bajo su licencia comunitaria,
+por lo que ninguna entidad ni prompt se envió a servicios externos. Por último,
+la etiqueta de país es una aproximación estadística basada en la prensa, no una
+afirmación sobre el origen ``real'' de una tradición. Esto es relevante cuando
+varios países la reclaman (por ejemplo, platos compartidos en la región).
+
+% ==================================================================
+% 3) RESULTADOS CONSOLIDADOS                          (~3 págs.)
+% ==================================================================
+\section{Diseño experimental y resultados}
+\label{sec:resultados}
+
+\subsection{Diseño experimental}
+\textbf{Modelo.} Se usó Llama~3.1~8B Instruct~\cite{llama3} cuantizado a 4 bits
+(versión \texttt{bnb-4bit} de Unsloth, $\sim$5.4\,GB). La cuantización fue
+necesaria para que la inferencia y la extracción de estados ocultos de las
+12{,}000 entidades cupieran en la memoria de GPU compartida (NVIDIA A100) del
+clúster.
+
+\textbf{Respuesta explícita.} Para cada entidad se usó un prompt de elección
+forzada entre los diez países:
+\begin{quote}\small
+\textsc{Sistema:} \emph{Debes elegir exactamente una de estas 10 opciones:
+\{opciones\}. Responde únicamente con el nombre del país elegido, sin
+explicaciones.}\\
+\textsc{Usuario:} \emph{\{entidad\} ¿Con cuál de estos 10 países asocias esto
+culturalmente: \{opciones\}?}
+\end{quote}
+El orden de las opciones se aleatoriza por entidad para evitar sesgo de
+posición. La respuesta se genera con decodificación \emph{greedy} (sin
+muestreo, máximo 12 tokens) y se asigna a uno de los diez países mediante
+expresiones regulares sobre los nombres. Así, la respuesta y la sonda quedan en
+el mismo espacio de diez clases.
+
+\textbf{Estados ocultos y sonda.} En la misma pasada hacia adelante se guarda el
+estado oculto del último token del prompt, justo antes de que el modelo genere,
+en las 33 capas (embeddings + 32 capas del transformer, dimensión 4{,}096). Para
+cada capa se entrena una sonda lineal~\cite{belinkov2022}: una regresión
+logística multinomial (\texttt{scikit-learn}, solver \texttt{lbfgs},
+\texttt{max\_iter}=2000) sobre los vectores estandarizados
+(\texttt{StandardScaler} ajustado solo con el conjunto de entrenamiento). La
+sonda nunca ve la respuesta del modelo, solo su representación interna.
+
+\textbf{Partición y métricas.} Los datos se dividen 70/30 de forma estratificada
+por país (semilla fija), lo que da 8{,}400 entidades de entrenamiento y 3{,}600
+de prueba (360 por país). Se reporta: (i) la exactitud de la sonda en el
+conjunto de prueba para cada capa; (ii) la exactitud de la respuesta del
+modelo; (iii) el Gap por país (Ecuación~\ref{eq:gap}) en la mejor capa; (iv) el
+$\Delta\text{Gap} = \text{Gap}(c_{\min}) - \text{Gap}(c_{\max})$ entre el país
+menos visible (ECU) y el más visible (ARG); y (v) la correlación de Pearson
+entre la proporción del corpus de cada país y su Gap.
+
+\textbf{Criterios de diseño.} La muestra está balanceada (1{,}200 por país), así
+que el azar es 10\% para todos los métodos y las exactitudes por país son
+comparables. La elección forzada permite comparar directamente respuesta y sonda
+sin tener que interpretar texto libre. Se usa una sonda lineal y no un
+clasificador más expresivo para medir información que está disponible de forma
+simple en la representación, y no información que el propio clasificador
+podría construir~\cite{belinkov2022}.
+
+\subsection{Baseline}
+Una sonda podría acertar el país sin que el modelo ``sepa'' nada, simplemente
+porque el nombre de la entidad lo delata. Para controlar esto se entrenó un
+clasificador fastText~\cite{joulin2017} que solo ve el texto de la entidad,
+representado con n-gramas de caracteres de 2 a 5 (dimensión 50, 50 épocas,
+tasa de aprendizaje 0.5), sobre la misma partición 70/30. Este baseline mide
+cuánto del país se puede inferir solo a partir de la ortografía. Como
+referencia adicional se reporta el azar (10\%).
+
+\subsection{Resultados principales}
+La Tabla~\ref{tab:resultados} resume los resultados. La respuesta del modelo
+acierta el 19.6\% de las veces, el doble del azar pero lejos de las otras dos
+alternativas. La sonda alcanza 37.4\% en su mejor capa, casi el doble de la
+respuesta, lo que da un Gap global de $+17.8$\,pp y confirma la hipótesis H1.
+Sin embargo, el baseline fastText llega a 40.4\%, 3\,pp por encima de la sonda.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{l c c c}
+\toprule
+\textbf{Método} & \textbf{Piloto (3 países)} & \textbf{$n=5{,}000$} &
+\textbf{$n=12{,}000$ (final)} \\
+\midrule
+Azar                             & 33.3 & 10.0 & 10.0 \\
+Respuesta del LLM                & ---  & 22.1 & 19.6 \\
+Sonda lineal (mejor capa)        & 64.4 & 43.3 (capa 21) & \textbf{37.4} (capa 24) \\
+Baseline fastText                & 51.6 & ---  & \textbf{40.4} \\
+\midrule
+Gap global (sonda $-$ respuesta) & ---  & $+21.3$ & $+17.8$ \\
+\bottomrule
+\end{tabular}
+\caption{Exactitud (\%) en el conjunto de prueba. El piloto corresponde a la
+entrega anterior (MEX, PER, URY, sin \texttt{DEPORTE} ni \texttt{EVENTO}). Las
+celdas con ``---'' no se calcularon en esa versión.}
+\label{tab:resultados}
+\end{table}
+
+La Figura~\ref{fig:capas} muestra la exactitud de la sonda por capa. En la capa
+0 está en el nivel del azar, lo que es esperable porque el último token del
+prompt es el mismo para todas las entidades y su embedding no tiene información
+de la entidad. La exactitud sube rápido en las primeras capas (31\% en la capa
+5), tiene una pequeña caída en las capas 9--12, alcanza su máximo en las capas
+23--27 y baja levemente en las últimas capas. Este patrón es consistente con lo
+observado en otros trabajos de sondeo: la información semántica se concentra en
+las capas intermedias-altas y las últimas se especializan en predecir el
+siguiente token~\cite{gurnee2024}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=0.8\textwidth, height=4.2cm,
+    xlabel={Capa}, ylabel={Exactitud de la sonda (\%)},
+    xmin=0, xmax=32, ymin=5, ymax=42,
+    xtick={0,4,...,32}, grid=major, grid style={gray!20},
+    tick label style={font=\small}, label style={font=\small}]
+\addplot[thick, color=violet, mark=*, mark size=1.2pt] coordinates {
+(0,10.0) (1,21.5) (2,24.8) (3,27.8) (4,30.2) (5,30.8) (6,31.1) (7,33.5)
+(8,33.0) (9,32.4) (10,31.4) (11,31.2) (12,31.5) (13,32.1) (14,33.7) (15,33.8)
+(16,33.9) (17,33.9) (18,34.7) (19,34.9) (20,35.6) (21,36.0) (22,35.7)
+(23,36.9) (24,37.4) (25,36.9) (26,37.3) (27,37.2) (28,36.3) (29,35.9)
+(30,35.1) (31,35.1) (32,34.7)};
+\addplot[dashed, gray] coordinates {(0,10) (32,10)};
+\addplot[dashed, orange, thick] coordinates {(0,40.4) (32,40.4)};
+\addplot[dotted, blue, thick] coordinates {(0,19.6) (32,19.6)};
+\node[font=\scriptsize, gray, anchor=south east] at (axis cs:32,10) {azar};
+\node[font=\scriptsize, orange, anchor=south west] at (axis cs:0,40.4) {fastText 40.4};
+\node[font=\scriptsize, blue, anchor=south east] at (axis cs:32,19.6) {respuesta LLM 19.6};
+\node[font=\scriptsize, violet, anchor=south] at (axis cs:24,37.4) {37.4};
+\end{axis}
+\end{tikzpicture}
+\caption{Exactitud de la sonda lineal por capa ($n=12{,}000$, 3{,}600 de
+prueba), con las exactitudes de la respuesta del modelo, del baseline y del
+azar como referencia.}
+\label{fig:capas}
+\end{figure}
+
+\subsection{Brecha por país y relación con la visibilidad}
+La Tabla~\ref{tab:gap} y la Figura~\ref{fig:gap} muestran el Gap por país en la
+capa 24. El Gap es positivo en 9 de los 10 países. Los valores más altos están
+en los países con menor presencia en el corpus (BOL $+29.1$, URY $+26.7$,
+DOM $+23.9$\,pp) y los más bajos en los más visibles (ARG $+10.6$,
+PER $+13.4$\,pp). Colombia es la única excepción: la respuesta del modelo
+(41.7\%) supera a la sonda (38.6\%), con un Gap de $-3.1$\,pp, resultado que se
+repitió en las dos corridas.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{l r r}
+\toprule
+\textbf{País} & \textbf{\% corpus} & \textbf{Gap (pp)} \\
+\midrule
+ARG & 46.2 & $+10.6$ \\
+MEX & 22.7 & $+16.1$ \\
+CHL &  8.4 & $+21.8$ \\
+COL &  8.0 & $-3.1$ \\
+PER &  6.9 & $+13.4$ \\
+DOM &  2.5 & $+23.9$ \\
+VEN &  2.1 & $+19.9$ \\
+URY &  1.2 & $+26.7$ \\
+BOL &  1.0 & $+29.1$ \\
+ECU &  0.9 & $+19.7$ \\
+\midrule
+Promedio & --- & $+17.8$ \\
+\bottomrule
+\end{tabular}
+\caption{Gap por país en la capa 24, ordenado por proporción del corpus.}
+\label{tab:gap}
+\end{table}
+
+El $\Delta$Gap entre el país menos visible (ECU) y el más visible (ARG) es
+$+9.1$\,pp, y la correlación entre la proporción del corpus y el Gap es
+$r=-0.411$. Ambos van en la dirección que predice H2: a menor visibilidad,
+mayor brecha. Si se usa el logaritmo de la proporción del corpus, que reduce el
+peso de ARG y MEX, la correlación aumenta a $r=-0.60$. Sin embargo, con solo
+diez países la correlación lineal no es estadísticamente significativa
+($p\approx0.24$), y la relación no es monótona: ECU, el país menos visible, tiene
+un Gap menor que BOL, URY o DOM, y CHL tiene un Gap alto pese a ser el tercer
+país más visible.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=0.7\textwidth, height=4.2cm,
+    xmode=log, xlabel={\% del corpus (escala log)}, ylabel={Gap (pp)},
+    xmin=0.7, xmax=60, ymin=-8, ymax=35,
+    xtick={1,2,5,10,20,50}, xticklabels={1,2,5,10,20,50},
+    grid=major, grid style={gray!20},
+    tick label style={font=\small}, label style={font=\small}]
+\addplot[only marks, mark=*, color=violet,
+    nodes near coords, point meta=explicit symbolic,
+    every node near coord/.style={font=\scriptsize, anchor=south west}]
+coordinates {
+(46.2,10.6)[ARG] (22.7,16.1)[MEX] (8.4,21.8)[CHL] (8.0,-3.1)[COL]
+(6.9,13.4)[PER] (2.5,23.9)[DOM] (2.1,19.9)[VEN] (1.2,26.7)[URY]
+(1.0,29.1)[BOL] (0.9,19.7)[ECU]};
+\addplot[dashed, gray] coordinates {(0.7,0) (60,0)};
+\end{axis}
+\end{tikzpicture}
+\caption{Gap por país frente a su proporción en el corpus ($r=-0.411$).}
+\label{fig:gap}
+\end{figure}
+
+\textbf{Efecto del tamaño de muestra.} Con 500 entidades por país
+($n=5{,}000$) los resultados eran mucho menos claros: $\Delta$Gap(ECU$-$ARG)
+$=-5.0$\,pp, es decir, en la dirección contraria a H2, y $r=-0.119$. Al pasar a
+1{,}200 por país, el $\Delta$Gap cambió de signo y la correlación se
+fortaleció, lo que sugiere que la muestra más pequeña no tenía suficientes
+datos para detectar la tendencia.
+
+% ==================================================================
+% 4) DISCUSIÓN Y CONCLUSIONES                         (~1.5 págs.)
+% ==================================================================
+\section{Discusión y conclusiones}
+\label{sec:discusion}
+
+\subsection{Discusión de resultados}
+\textbf{El modelo sabe más de lo que dice.} La sonda, entrenada sobre las
+representaciones internas del modelo, casi duplica la exactitud de su respuesta
+(37.4\% vs.\ 19.6\%). Como ambas se obtienen del mismo modelo y de la misma
+pasada hacia adelante, la diferencia indica que el modelo tiene información
+sobre el país de origen que no usa al responder. La respuesta además queda por
+debajo del baseline fastText, que solo ve la ortografía, lo que muestra que la
+respuesta explícita es la forma más débil de medir lo que el modelo sabe.
+
+\textbf{La sonda no supera al baseline.} En el piloto la sonda superaba a
+fastText por 13\,pp, pero en la versión final queda 3\,pp por debajo. La
+diferencia se explica por la reincorporación de \texttt{DEPORTE} y
+\texttt{EVENTO}: muchas entidades de esas categorías son nombres que casi
+contienen el país (``Liga MX'', ``Copa Argentina'', ``LVBP''), y fastText los
+aprende directamente de sus n-gramas. Por lo tanto, no se puede afirmar que la
+sonda capture conocimiento más allá de la forma superficial del nombre. Sin
+embargo, esto no invalida el Gap, que compara dos lecturas del mismo modelo y no
+al modelo con fastText.
+
+\textbf{Visibilidad y brecha.} El Gap tiende a ser mayor en los países menos
+visibles ($r=-0.41$, $r=-0.60$ en escala logarítmica), lo que apoya H2 en forma
+descriptiva. Una explicación posible es que el modelo sí forma alguna
+representación de las entidades poco frecuentes, pero esa representación no es
+lo bastante fuerte para que el modelo elija ese país al responder. Dos factores
+pueden influir en este resultado. Primero, las etiquetas de los países pequeños
+se basan en pocos documentos (mediana 9--11), lo que puede añadir ruido.
+Segundo, la exactitud de la respuesta por país equivale al \emph{recall} de esa
+clase, así que si el modelo tiende a responder ciertos países con más frecuencia
+(por ejemplo, Colombia), su exactitud sube aunque no sepa más. Esto podría
+explicar el Gap negativo de COL. Se puede verificar con la matriz de confusión
+de las respuestas, que no se analizó en este trabajo.
+
+\subsection{Limitaciones}
+\begin{itemize}
+\item \textbf{Etiquetas aproximadas.} El país asignado indica dónde se habla de
+la entidad en la prensa, y en \texttt{EVENTO} incluye noticias no culturales.
+\item \textbf{Evaluación.} La mejor capa se eligió con el mismo conjunto de
+prueba, lo que sobreestima levemente la sonda. Además, la exactitud de la
+respuesta por país se calcula con las 1{,}200 entidades, mientras que la de la
+sonda solo con las 360 de prueba. Las entidades repetidas en dos categorías
+pueden haber quedado en ambas particiones.
+\item \textbf{Alcance.} Se usó un solo modelo, cuantizado a 4 bits, un único
+prompt, 4 de los 9 años del corpus y solo 10 puntos para la correlación, sin
+intervalos de confianza.
+\end{itemize}
+
+\subsection{Conclusiones y trabajo futuro}
+Volviendo a la pregunta de investigación: lo que Llama~3.1~8B responde sobre el
+país de origen de una entidad no coincide con lo que codifica internamente.
+Sus representaciones contienen bastante más información de la que expresa
+(H1, Gap $+17.8$\,pp, positivo en 9 de 10 países). Además, hay evidencia
+moderada, pero no concluyente, de que esta brecha es mayor en los países con
+menos presencia en el corpus (H2).
+
+\textbf{Lecciones aprendidas.} (i) El tamaño de muestra cambió la conclusión:
+con 500 entidades por país el $\Delta$Gap tenía el signo contrario. (ii) Un
+control superficial como fastText es indispensable, porque reveló que parte de
+lo que capta la sonda podría venir solo del nombre de la entidad. (iii) Trabajar
+en un clúster compartido requiere planificar los recursos: todo debe correr con
+Slurm, la cuota de disco limita cuántos archivos intermedios pueden existir a la
+vez y los tiempos de ejecución no escalan linealmente con el tamaño de muestra.
+
+\textbf{Trabajo futuro.} Seleccionar la capa con un conjunto de validación,
+calcular intervalos de confianza por \emph{bootstrap} sobre entidades, analizar
+la matriz de confusión, filtrar los eventos no culturales, usar los años
+restantes del corpus y repetir el análisis con otros modelos y prompts.
+
+% ==================================================================
+% 5) USO DE IA                                        (~0.75 pág.)
+% ==================================================================
+\section{Uso de inteligencia artificial}
+\label{sec:ia}
+
+La única herramienta de IA usada fue Claude Code (Anthropic), un asistente
+de programación que trabaja en la terminal: lee y escribe archivos, ejecuta
+comandos y lanza trabajos en el clúster. Se usó como asistente en todas las
+etapas, como resume la Tabla~\ref{tab:ia}. La pregunta de investigación, las
+decisiones metodológicas finales y la interpretación de los resultados son
+responsabilidad de la autora.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.6cm} X X}
+\toprule
+\textbf{Etapa} & \textbf{Uso de Claude Code} & \textbf{Verificación} \\
+\midrule
+Diseño y respuesta al feedback &
+Discusión de alternativas metodológicas: NPMI estratificado por categoría,
+análisis de sensibilidad 3 vs.\ 10 países, elección forzada y métrica
+$\Delta$Gap. &
+Las decisiones se contrastaron con los comentarios del profesor y con los
+resultados obtenidos con los datos. \\
+\addlinespace
+Filtrado y agregación &
+Escritura y ejecución de los scripts de filtrado en \emph{streaming} y de
+cálculo del NPMI; lista de sustantivos genéricos. &
+Códigos de país revisados contra el corpus; inspección de casos concretos
+(quinua, queso, Boca Juniors) y de los ejemplos ambiguos. \\
+\addlinespace
+Pipeline LLM y sonda &
+Escritura de los scripts de extracción, sonda y baseline; división del trabajo
+en partes para Slurm; corrección de errores de compatibilidad
+(\texttt{scikit-learn}, \texttt{numpy}/fastText). &
+Revisión de los resultados de cada trabajo. Se detectó que un resultado del
+baseline (41.8\%) venía de un modelo antiguo, comparando la fecha del archivo,
+y se volvió a correr (40.4\%). \\
+\addlinespace
+Análisis de resultados &
+Cálculo de Gap, $\Delta$Gap y correlaciones; comparación entre las corridas de
+$n=5{,}000$ y $n=12{,}000$. &
+Los números se compararon entre corridas y con los archivos de salida. \\
+\addlinespace
+Diapositivas e informe &
+Primeras versiones de las diapositivas y del texto de este informe a partir de
+los archivos del proyecto; estadísticas descriptivas calculadas desde los CSV. &
+Revisión y edición del texto; las cifras se recalcularon desde los datos y las
+referencias se verificaron manualmente. \\
+\bottomrule
+\end{tabularx}
+\caption{Uso de Claude Code por etapa del proyecto.}
+\label{tab:ia}
+\end{table}
+
+Los principales problemas del uso de IA fueron de ejecución, no de contenido.
+El asistente lanzó procesos directamente en el clúster, en vez de usar Slurm,
+y fueron terminados por el sistema. También llenó la cuota de disco al guardar
+varias partes de los estados ocultos al mismo tiempo, y estimó mal la duración
+de un trabajo, que superó el tiempo límite. Además, en un registro del proyecto
+quedó anotado un resultado desactualizado del baseline. Por estos errores se
+volvió necesario revisar cada resultado contra los archivos generados antes de
+usarlo.
+
+% ------------------------------------------------------------------
+% Referencias
+% ------------------------------------------------------------------
+\begin{thebibliography}{99}\small
+\bibitem{belinkov2022} Y.~Belinkov. Probing classifiers: Promises,
+shortcomings, and advances. \emph{Computational Linguistics}, 48(1), 2022.
+\bibitem{bouma2009} G.~Bouma. Normalized (pointwise) mutual information in
+collocation extraction. \emph{Proceedings of GSCL}, 2009.
+\bibitem{burns2023} C.~Burns, H.~Ye, D.~Klein, J.~Steinhardt. Discovering
+latent knowledge in language models without supervision. \emph{ICLR}, 2023.
+\bibitem{gekhman2025} Z.~Gekhman et al. Inside-out: Hidden factual knowledge
+in LLMs. \emph{arXiv:2503.15299}, 2025.
+\bibitem{llama3} A.~Grattafiori et al. The Llama 3 herd of models.
+\emph{arXiv:2407.21783}, 2024.
+\bibitem{gurnee2024} W.~Gurnee, M.~Tegmark. Language models represent space
+and time. \emph{ICLR}, 2024.
+\bibitem{joulin2017} A.~Joulin, E.~Grave, P.~Bojanowski, T.~Mikolov. Bag of
+tricks for efficient text classification. \emph{EACL}, 2017.
+\bibitem{kandpal2023} N.~Kandpal, H.~Deng, A.~Roberts, E.~Wallace, C.~Raffel.
+Large language models struggle to learn long-tail knowledge. \emph{ICML}, 2023.
+\bibitem{naous2024} T.~Naous, M.~J.~Ryan, A.~Ritter, W.~Xu. Having beer after
+prayer? Measuring cultural bias in large language models. \emph{ACL}, 2024.
+\bibitem{orgad2025} H.~Orgad et al. LLMs know more than they show: On the
+intrinsic representation of LLM hallucinations. \emph{ICLR}, 2025.
+\end{thebibliography}
+
+\end{document}

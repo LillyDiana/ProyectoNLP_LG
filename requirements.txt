@@ -1,0 +1,12 @@
+# Etapas 1-2 (CPU): filtrado y NPMI
+pyarrow
+# Etapa 3 (GPU): LLM, sonda y baseline
+torch
+transformers
+accelerate
+bitsandbytes
+huggingface_hub
+numpy
+pandas
+scikit-learn
+fasttext
