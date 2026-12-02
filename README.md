@@ -138,8 +138,6 @@ sbatch slurm/fasttext.sbatch
 
 ## Notas de ejecución
 
-- **Slurm:** en el clúster todos los procesos deben lanzarse con Slurm. Los que
-  se corrieron directamente por ssh fueron terminados por el sistema.
 - **Disco:** cada parte de `hidden_states_shard*.npy` pesa unos 811 MB.
   `merge_shards.py` carga las partes en memoria y las borra del disco **antes**
   de escribir el archivo combinado, para no tener ambas copias a la vez.
@@ -155,8 +153,3 @@ sbatch slurm/fasttext.sbatch
 - La exactitud de la respuesta por país se calcula sobre las 1,200 entidades,
   mientras que la de la sonda usa solo las 360 de prueba.
 - `EVENTO` incluye eventos noticiosos que no son culturales.
-
-## Uso de IA
-
-El código se desarrolló con la asistencia de Claude Code (Anthropic). El detalle
-por etapa está en la Sección 5 del informe.
